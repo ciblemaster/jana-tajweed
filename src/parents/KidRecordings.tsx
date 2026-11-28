@@ -125,7 +125,7 @@ function RequestRow({ kid, r, onChange }: { kid: Profile; r: RecordingRequest; o
               <p>{tx(A.workOn)}</p>
               <ul>
                 {work.map((w) => (
-                  <li key={w.ayah}><span>{fill(tx(A.verseN), { n: w.ayah })}</span> <span lang="ar" dir="rtl" className="jparents-words">{w.words.join(' · ')}</span></li>
+                  <li key={w.ayah}><span>{fill(tx(A.verseN), { n: w.ayah })}</span> {w.unheard ? <span>{tx(A.notHeard)}</span> : <span lang="ar" dir="rtl" className="jparents-words">{w.words.join(' · ')}</span>}</li>
                 ))}
               </ul>
             </div>

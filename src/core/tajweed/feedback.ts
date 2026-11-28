@@ -21,6 +21,8 @@ export type WordState = 'good' | 'almost' | 'again';
 
 export type Tip =
   | { kind: 'great' }
+  /** No word was heard clearly enough to judge: silence, noise, or the phone too far away. */
+  | { kind: 'unheard' }
   | { kind: 'say'; word: number }
   | { kind: 'hold'; word: number; rule: TajweedRule; counts: number };
 
@@ -137,12 +139,15 @@ export function judgeRecitation(letters: CheckLetter[], heard: Heard[]): VoiceRe
   const count = letters.length ? Math.max(...letters.map((l) => l.word)) + 1 : 0;
   const beatMs = beatOf(letters, heard);
 
-  const words: WordState[] = Array.from({ length: count }, (_, w) => {
+  const means = Array.from({ length: count }, (_, w) => {
     const scores = letters.map((l, i) => (l.word === w && heard[i] ? heard[i]!.score : null)).filter((s): s is number => s !== null);
-    if (!scores.length) return 'good';
-    const mean = scores.reduce((a, b) => a + b, 0) / scores.length;
-    return mean >= CLEAR ? 'good' : mean >= UNSURE ? 'almost' : 'again';
+    return scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
   });
+  // Nothing in the recording sounds like the verse: one thing to say, not every word to say again.
+  if (count && means.every((m) => m === null || m < UNSURE)) {
+    return { words: means.map(() => 'again'), tip: { kind: 'unheard' }, fixes: [], beatMs };
+  }
+  const words: WordState[] = means.map((mean) => (mean === null || mean >= CLEAR ? 'good' : mean >= UNSURE ? 'almost' : 'again'));
 
   // The first sound held too short in each word.
   const holds = new Map<number, Extract<Fix, { kind: 'hold' }>>();

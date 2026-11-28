@@ -12,7 +12,7 @@ export interface VerseCheck {
   words: string[];
   states: WordState[];
   /** The one tip the child was given. */
-  tip: { kind: 'great' } | { kind: 'say'; word: number } | { kind: 'hold'; word: number; counts: number };
+  tip: { kind: 'great' } | { kind: 'unheard' } | { kind: 'say'; word: number } | { kind: 'hold'; word: number; counts: number };
   /** Every correction, most needed first. Missing on checks kept before corrections were listed. */
   fixes?: VerseFix[];
 }
@@ -134,10 +134,10 @@ export function askAgain(childId: string, r: RecordingRequest, verses: number, n
 }
 
 /** Words the grown-up should look at: not said well enough, per verse. */
-export function wordsToWorkOn(r: RecordingRequest): { ayah: number; words: string[] }[] {
+export function wordsToWorkOn(r: RecordingRequest): { ayah: number; words: string[]; unheard?: true }[] {
   return r.checks
-    .map((c) => ({ ayah: c.ayah, words: c.words.filter((_, i) => c.states[i] !== 'good') }))
-    .filter((c) => c.words.length);
+    .map((c) => (c.tip.kind === 'unheard' ? { ayah: c.ayah, words: [], unheard: true as const } : { ayah: c.ayah, words: c.words.filter((_, i) => c.states[i] !== 'good') }))
+    .filter((c) => c.unheard || c.words.length);
 }
 
 export function recordingMode(childId: string | undefined): RecordingMode {

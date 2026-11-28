@@ -155,3 +155,27 @@ describe('A verse sent for checking', () => {
     expect(words.join('')).toBe(letters.map((l) => l.text).join(''));
   });
 });
+
+describe('Voice feedback (nothing heard)', () => {
+  it('says it could not hear the child when no word was heard, not every word to say again', () => {
+    const r = judgeRecitation(verse, verse.map(() => null));
+    expect(r.tip).toEqual({ kind: 'unheard' });
+    expect(r.fixes).toEqual([]);
+  });
+
+  it('counts letters placed with almost no certainty as not heard', () => {
+    const r = judgeRecitation(verse, recite(300, 2, 0.05));
+    expect(r.words).toEqual(['again', 'again', 'again', 'again']);
+    expect(r.tip).toEqual({ kind: 'unheard' });
+  });
+
+  it('says it could not hear a one-word verse said too quietly', () => {
+    const one: CheckLetter[] = [L('قُ', 0), L('لۡ', 0)];
+    expect(judgeRecitation(one, [{ startMs: 0, endMs: 100, score: 0.1 }, null]).tip).toEqual({ kind: 'unheard' });
+  });
+
+  it('still lists the words to say again when one word was clear', () => {
+    const heard = recite(300, 2, 0.05).map((h, i) => (i < 2 && h ? { ...h, score: 0.8 } : h));
+    expect(judgeRecitation(verse, heard).tip).toEqual({ kind: 'say', word: 1 });
+  });
+});

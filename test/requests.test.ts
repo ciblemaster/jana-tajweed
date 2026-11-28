@@ -63,6 +63,13 @@ describe('readings a grown-up asks for', () => {
     expect(wordsToWorkOn(r)).toEqual([{ ayah: 2, words: ['w1'] }, { ayah: 3, words: ['w1'] }]);
   });
 
+  it('tells the grown-up a verse was not heard, rather than listing all its words', () => {
+    const r = addRequest('a', { surah: 112, from: 1, to: 1, verses: 4 }, 1000);
+    const unheard: VerseCheck = { ayah: 1, words: ['w0', 'w1'], states: ['again', 'again'], tip: { kind: 'unheard' }, fixes: [] };
+    const done = noteRecorded(r, 1, unheard, 2000);
+    expect(wordsToWorkOn(done)).toEqual([{ ayah: 1, words: [], unheard: true }]);
+  });
+
   it('waits for the child until recorded, and can be asked again', () => {
     const r = addRequest('a', { surah: 112, from: 1, to: 1, verses: 4 }, 1000);
     expect(openRequest('a')?.id).toBe(r.id);

@@ -44,7 +44,7 @@ export function VoiceResultView({ words, states, tip }: Pick<VerseCheck, 'words'
         {words.map((w, i) => <span key={i} data-state={states[i]}>{w}</span>)}
       </p>
       <p className="tj-voice-tip">
-        {tip.kind === 'great' ? tx(A.tipGreat) : tip.kind === 'say' ? fill(tx(A.tipSay), { word: words[tip.word] }) : fill(tx(A.tipHold), { word: words[tip.word], n: tip.counts })}
+        {tip.kind === 'great' ? tx(A.tipGreat) : tip.kind === 'unheard' ? tx(A.tipUnheard) : tip.kind === 'say' ? fill(tx(A.tipSay), { word: words[tip.word] }) : fill(tx(A.tipHold), { word: words[tip.word], n: tip.counts })}
       </p>
     </>
   );

@@ -12,7 +12,7 @@ export const FIXES_SHOWN = 3;
 export function fixesOf(check: VerseCheck): VerseFix[] {
   if (check.fixes) return check.fixes;
   const { tip } = check;
-  return tip.kind === 'great' ? [] : tip.kind === 'say' ? [tip] : [{ ...tip, hum: false }];
+  return tip.kind === 'great' || tip.kind === 'unheard' ? [] : tip.kind === 'say' ? [tip] : [{ ...tip, hum: false }];
 }
 
 /**
@@ -31,7 +31,7 @@ export function Corrections({ checks, waiting, hearing, onHear, onPractise }: {
 }) {
   const tx = useText();
   const lang = useLang();
-  const toFix = checks.filter(([, c]) => fixesOf(c).length);
+  const toFix = checks.filter(([, c]) => c.tip.kind === 'unheard' || fixesOf(c).length);
   const say = (f: VerseFix, words: string[]) => {
     const word = words[f.word];
     if (f.kind === 'hold') return fill(tx(f.hum ? A.fixHum : A.tipHold), { word, n: f.counts });
@@ -48,6 +48,7 @@ export function Corrections({ checks, waiting, hearing, onHear, onPractise }: {
           <p className="tj-voice-words" lang="ar" dir="rtl" style={{ fontFamily: fontStack(MUSHAF_FONT) }}>
             {check.words.map((w, i) => <span key={i} data-state={check.states[i]}>{w}</span>)}
           </p>
+          {check.tip.kind === 'unheard' && <p className="tj-voice-tip">{tx(A.tipUnheard)}</p>}
           <ul>
             {fixesOf(check).slice(0, FIXES_SHOWN).map((f) => (
               <li key={`${f.kind}-${f.word}`} data-kind={f.kind}>
