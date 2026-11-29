@@ -8,6 +8,7 @@ import { RuleCard } from './RuleCard';
 import { awards, earn, isOpen, readProgress, STARS, won, type Progress, type Star as StarKind } from './progress';
 import { ayahOf, AYAHS, DISPLAY_FONT, HAS_CHILDREN, lastWordEndedBy, leadRule, MODE, MUSHAF_FONT, RuleMark, RULES_USED, shownText, SURAH, switchTrial, TIMELINE, TRIAL, wordOfLetter, WORDS } from './rules';
 import { GAME_SURAHS, gameUrl, surahInfo, surahName } from './surahs';
+import { turnDue } from './turns';
 import { useRecitation } from './useRecitation';
 import { useRecorder } from './useRecorder';
 import { checkVerse, VoiceCheck, VoiceResultView } from './VoiceCheck';
@@ -137,7 +138,7 @@ export default function Tajweed() {
     const over = ended ? LAST : v > before && AYAHS[ayahOf(before)].last === before ? before : -1;
     if (over >= 0) {
       setCompleted((done) => (done[ayahOf(over)] ? done : done.map((d, i) => d || i === ayahOf(over))));
-      if (myTurnOn.current && turnCursor.current < over) {
+      if (turnDue(myTurnOn.current, practising.current, ayahOf(over)) && turnCursor.current < over) {
         turnCursor.current = over;
         if (!ended) mainMs.current = TIMELINE.verses[v].startMs;
         pauseRef.current();
