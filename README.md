@@ -87,6 +87,9 @@ uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python torch==2
 Then start the server with `SPEECH_URL=http://127.0.0.1:8790`. It is a trial: per the plan, it should be checked
 against a teacher on real children's recitations (8 verses in 10 agreeing) before it is shown to children widely.
 `python3 -m unittest scripts/tajweed/test_sounds.py` tests how letters are said (no torch needed).
+With the service running, `SPEECH_URL=http://127.0.0.1:8790 npx vitest run test/voice-real.test.ts` checks the scoring
+on real audio: the sheikh's Al-Ikhlas is all clear, a word cut out of it is asked for, and silence is "I couldn't hear you".
+Without `SPEECH_URL` it is skipped.
 
 ## Phone and tablet apps (Capacitor)
 
