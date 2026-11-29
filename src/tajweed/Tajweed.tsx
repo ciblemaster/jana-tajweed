@@ -419,9 +419,11 @@ export default function Tajweed() {
   /** From the corrections: the verse again, with the child's turn after it, then back to the corrections. */
   const practise = useCallback((ayahAt: number) => {
     setHearingWord(null);
+    // Practising is reciting the verse again to be heard: the microphone comes back on if it was switched off.
+    if (canRecord && !recordOnRef.current) void recorder.enable().then((ok) => ok && setRecordOn(true));
     goTo(AYAHS[ayahAt].first, true);
     practising.current = ayahAt;
-  }, [goTo]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [canRecord, goTo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Done comparing: on to the next verse, or record the verse again. */
   const compareDone = useCallback((again: boolean) => {

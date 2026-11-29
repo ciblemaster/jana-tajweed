@@ -7,7 +7,7 @@
  * Needs ffmpeg, and the internet once to fetch the recitation.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -31,7 +31,9 @@ function clip(k: number, without?: number): string {
   const full = join(DIR, 'full-112.mp3');
   if (!existsSync(full)) {
     mkdirSync(DIR, { recursive: true });
-    execFileSync('curl', ['-sfL', timeline.audioUrl, '-o', full]);
+    // Fetched to a side file first, so a broken download never stays in the cache.
+    execFileSync('curl', ['-sfL', timeline.audioUrl, '-o', `${full}.part`]);
+    renameSync(`${full}.part`, full);
   }
   const v = verses[k];
   const out = join(DIR, `v${k}${without === undefined ? '' : `-w${without}`}.wav`);
@@ -47,7 +49,9 @@ function clip(k: number, without?: number): string {
 async function judge(k: number, file: string) {
   const letters = lettersOf(verses[k]);
   const res = await fetch(`${SPEECH}/align`, { method: 'POST', body: JSON.stringify({ letters, audio: readFileSync(file).toString('base64') }) });
+  expect(res.ok, `speech service answered ${res.status}`).toBe(true);
   const { heard } = (await res.json()) as { heard: Heard[] };
+  expect(heard).toHaveLength(letters.length);
   return judgeRecitation(letters, heard);
 }
 
