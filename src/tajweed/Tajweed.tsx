@@ -693,6 +693,7 @@ export default function Tajweed() {
                     <div className="tj-voice" aria-live="polite"><VoiceResultView {...(checks.get(turn.ayah) as VerseCheck)} /></div>
                   )}
                   {request?.recordedAt && checks.has(turn.ayah) && <p className="tj-voice-tip" role="status">{tx(A.requestDone)}</p>}
+                  {!voice && (checks.get(turn.ayah) ?? 'none') === 'none' && <p className="jg-ask-hint">{tx(A.voiceHint)}</p>}
                   {voice && !checks.has(turn.ayah) && takes.has(turn.ayah) && <VoiceCheck key={`${turn.ayah}-${takes.get(turn.ayah)}`} timeline={TIMELINE} verseIndex={AYAHS[turn.ayah].first} takeUrl={takes.get(turn.ayah)!} />}
                   <div className="tj-check">
                     <button className="tj-pill" onClick={() => compareDone(true)}><RotateCcw size={18} strokeWidth={2.5} />{tx(T.recordAgain)}</button>

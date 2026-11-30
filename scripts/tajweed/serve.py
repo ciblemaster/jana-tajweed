@@ -1,7 +1,7 @@
 """Voice feedback service: where each letter of a verse is heard in a child's recording (tier 2 of the plan).
 
 The Node server sends one verse's letters and the child's recording; this answers with where the MMS aligner heard
-each letter and how sure it is. The recording is decoded by ffmpeg through pipes and never written to disk; nothing is
+each letter and how sure it is. The recording is decoded by ffmpeg through pipes (an mp4 through a temporary file, deleted at once); nothing is
 kept once the answer is sent.
 
     uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python torch==2.5.1 torchaudio==2.5.1 numpy
@@ -17,6 +17,7 @@ import base64
 import json
 import os
 import subprocess
+import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -41,11 +42,21 @@ def flatten(letters):
 
 
 def decode(audio_bytes):
-    """Any recording a browser makes (webm, ogg, mp4) as 16 kHz mono samples, through pipes only."""
-    out = subprocess.run(
-        ['ffmpeg', '-v', 'error', '-i', 'pipe:0', '-t', str(MAX_SECONDS), '-ac', '1', '-ar', str(RATE), '-f', 'f32le', 'pipe:1'],
-        input=audio_bytes, capture_output=True, check=True, timeout=30,
-    )
+    """Any recording a browser makes (webm, ogg, mp4) as 16 kHz mono samples.
+
+    Through pipes when ffmpeg can read the format that way. An mp4 (what Safari and the iPhone record) often keeps its
+    index at the end, which a pipe cannot reach: that one goes through a temporary file, deleted as soon as it is read.
+    """
+    args = ['-t', str(MAX_SECONDS), '-ac', '1', '-ar', str(RATE), '-f', 'f32le', 'pipe:1']
+    out = subprocess.run(['ffmpeg', '-v', 'error', '-i', 'pipe:0', *args], input=audio_bytes, capture_output=True, timeout=30)
+    if out.returncode == 0 and out.stdout:
+        return out.stdout
+    with tempfile.NamedTemporaryFile(suffix='.m4a') as f:
+        f.write(audio_bytes)
+        f.flush()
+        out = subprocess.run(['ffmpeg', '-v', 'error', '-i', f.name, *args], capture_output=True, check=True, timeout=30)
+    if not out.stdout:
+        raise subprocess.CalledProcessError(0, 'ffmpeg', output=b'no audio')
     return out.stdout
 
 
@@ -132,6 +143,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.reply(200, self.aligner.align(letters, audio))
         except subprocess.CalledProcessError:
+            self.reply(422, {'error': 'bad_audio'})
+        except Exception:  # noqa: BLE001 - always answer, or the server takes the service for down
             self.reply(422, {'error': 'bad_audio'})
 
     def log_message(self, *args):

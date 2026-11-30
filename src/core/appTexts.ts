@@ -55,6 +55,7 @@ export const APP_TEXT = {
   tipGreat: { en: 'Clear words and good long sounds. Well done!', ar: 'كلمات واضحة ومدود جيدة. أحسنت!', fr: 'Des mots clairs et de bons sons longs. Bravo !' },
   tipSay: { en: 'Say “{word}” again, nice and clear.', ar: 'قل «{word}» مرة أخرى بوضوح.', fr: 'Redis « {word} », bien clairement.' },
   tipHold: { en: 'Hold the long sound in “{word}” for {n} counts.', ar: 'مدّ الصوت في «{word}» {n} حركات.', fr: 'Tiens le son long de « {word} » pendant {n} temps.' },
+  voiceHint: { en: 'For corrections, a grown-up signs in on the grown-ups’ page and turns on Voice feedback.', ar: 'للحصول على التصحيح، يسجّل أحد الكبار الدخول في صفحة الكبار ويفعّل ملاحظات التلاوة.', fr: 'Pour les corrections, un adulte se connecte sur la page des parents et active l’avis sur la récitation.' },
   tipUnheard: { en: 'I couldn’t hear you. Try again a little closer!', ar: 'لم أسمعك. حاول مرة أخرى واقترب قليلًا!', fr: 'Je ne t’ai pas entendu. Réessaie un peu plus près !' },
   fixesTitle: { en: 'Your corrections', ar: 'تصحيحاتك', fr: 'Tes corrections' },
   fixesNone: { en: 'Every word was clear. Well done!', ar: 'كل الكلمات كانت واضحة. أحسنت!', fr: 'Tous les mots étaient clairs. Bravo !' },

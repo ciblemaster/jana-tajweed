@@ -22,6 +22,13 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Jana Tajweed talks to the voice checker running on your computer on this Wi-Fi, to correct your child's recitation.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Your child records their recitation to hear it next to the sheikh's. Recordings stay on this device unless a grown-up turns on voice feedback.</string>
 	<key>UIApplicationSceneManifest</key>
