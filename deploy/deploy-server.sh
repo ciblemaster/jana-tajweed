@@ -5,7 +5,9 @@
 set -euo pipefail
 HOST="${DEPLOY_HOST:-root@vmi3342910.contaboserver.net}"
 SSH_KEY="${DEPLOY_SSH_KEY:-$HOME/.ssh/id_ed25519_20260602-192929}"
-SSH_OPTS=(-i "$SSH_KEY" -o StrictHostKeyChecking=accept-new -o AddressFamily=inet -o ConnectTimeout=30)
+# One connection for the whole deploy: the server's SSH can stall when many logins come at once.
+SSH_OPTS=(-i "$SSH_KEY" -o StrictHostKeyChecking=accept-new -o AddressFamily=inet -o ConnectTimeout=30
+  -o ControlMaster=auto -o "ControlPath=/tmp/jana-deploy-%C" -o ControlPersist=10m)
 ROOT=/opt/janatajweed
 
 cd "$(dirname "$0")/.."

@@ -1,29 +1,32 @@
 #!/usr/bin/env bash
 # Runs ON the server (deploy/deploy-server.sh sends it): installs or updates the accounts server and the voice checker.
-# Safe to run again: the database, its password and the session secret are made once and kept.
+# Safe to run again: the database and the session secret are made once and kept.
 set -euo pipefail
+cd /tmp  # sudo -u postgres cannot read root's home
 ROOT=/opt/janatajweed
 PORT="${API_PORT:-8787}"
 
 id janatajweed >/dev/null 2>&1 || useradd --system --home-dir "$ROOT" --shell /sbin/nologin janatajweed
 mkdir -p "$ROOT/server" "$ROOT/voice"
 
-# Database: its own user and database, next to anything else on this Postgres.
+# Database: its own user and database, next to anything else on this Postgres. The service logs in through the local
+# socket as the system user of the same name (peer), so there is no database password to keep.
 if ! sudo -u postgres psql -Atc "select 1 from pg_roles where rolname='janatajweed'" | grep -q 1; then
-  DBPASS="$(openssl rand -hex 24)"
-  sudo -u postgres psql -qc "create role janatajweed login password '$DBPASS'"
+  sudo -u postgres psql -qc "create role janatajweed login"
   sudo -u postgres psql -qc "create database janatajweed owner janatajweed"
+fi
+if [ ! -f "$ROOT/server/.env" ]; then
   umask 077
   cat > "$ROOT/server/.env" <<ENV
 NODE_ENV=production
-DATABASE_URL=postgres://janatajweed:$DBPASS@127.0.0.1:5432/janatajweed
+DATABASE_URL=postgres://janatajweed@/janatajweed?host=/tmp
 SESSION_SECRET=$(openssl rand -hex 32)
 HOST=127.0.0.1
 PORT=$PORT
 SPEECH_URL=http://127.0.0.1:8790
 ENV
+  umask 022
 fi
-[ -f "$ROOT/server/.env" ] || { echo "The database exists but $ROOT/server/.env is missing: restore it first." >&2; exit 1; }
 
 # Accounts server.
 cd "$ROOT/server"
