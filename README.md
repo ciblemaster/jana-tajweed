@@ -55,8 +55,8 @@ deploy/deploy-server.sh     # uploads server/ and scripts/tajweed to /opt/janata
 packages, a Python venv with CPU torch and its own ffmpeg, fetches the aligner model (1.2 GB), and starts two systemd
 services: `janatajweed-api` (Node, `127.0.0.1:8787`) and `janatajweed-voice` (`127.0.0.1:8790`, at most 4 CPUs and
 4 GB so Quran Video Maker's renders keep the rest). Logs: `journalctl -u janatajweed-api -u janatajweed-voice`.
-The Apache lines for `/janatajweed/api/` are in `deploy/apache-janatajweed.conf`; back up `site-quran.conf`, add them,
-then `apachectl configtest && systemctl reload httpd`.
+The Apache lines for `/janatajweed/api/` are in `deploy/apache-janatajweed.conf`; `deploy/server/apache-api.sh` adds them
+once (backup, configtest, graceful reload, the backup put back if the test fails).
 
 ## Server: accounts and sync (optional)
 
