@@ -20,4 +20,8 @@ if (existsSync(dist)) {
 }
 
 const port = Number(process.env.PORT ?? 8787);
-app.listen(port, () => console.log(`Jana Tajweed server on http://localhost:${port}`));
+// HOST=127.0.0.1 behind a web server on the same machine; every interface otherwise.
+const host = process.env.HOST;
+const listening = () => console.log(`Jana Tajweed server on http://${host ?? 'localhost'}:${port}`);
+if (host) app.listen(port, host, listening);
+else app.listen(port, listening);

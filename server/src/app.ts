@@ -65,12 +65,28 @@ interface ChildRow {
 
 const childJson = (c: ChildRow) => ({ id: c.id, name: c.name, avatar: c.avatar, band: c.band, progress: c.progress, updatedAt: c.updated_at.toISOString() });
 
+/** Where the iOS and Android apps run from. */
+const APP_ORIGINS = new Set(['capacitor://localhost', 'ionic://localhost', 'https://localhost', 'http://localhost']);
+
 export function createApp(db: Db, options: Options) {
   const app = express();
   const PgStore = connectPg(session);
   const tries = limiter();
 
   app.set('trust proxy', 1);
+  // The phone and tablet apps run from their own origin. Their calls normally go through the native HTTP layer, which
+  // has no cross-site rules; this lets a call made from the web view through as well, with its cookie.
+  app.use('/api', (req, res, next) => {
+    const origin = req.get('Origin');
+    if (origin && APP_ORIGINS.has(origin)) {
+      res.set({ 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Credentials': 'true', Vary: 'Origin' });
+      if (req.method === 'OPTIONS') {
+        res.set({ 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600' });
+        return res.status(204).end();
+      }
+    }
+    next();
+  });
   // A recording for voice feedback is bigger than anything else: it gets its own limit on its own route.
   const smallJson = express.json({ limit: '256kb' });
   app.use((req, res, next) => (req.path === '/api/voice/check' ? next() : smallJson(req, res, next)));

@@ -42,8 +42,21 @@ Audio streams from download.quranicaudio.com. Check its terms before a public re
 `BASE_PATH=/janatajweed npm run build` builds the app to be served under that path (fonts, icons, the install
 manifest, the service worker and `/api` calls all follow it). `deploy/deploy.sh` does that and copies `dist/` to
 `/var/www/janatajweed` on the quranvideomaker.com server; Apache serves the folder with the lines in
-`deploy/apache-janatajweed.conf` (added once). Only the app itself goes there: accounts and voice feedback need
-`server/` running behind `/janatajweed/api`, which is not set up yet.
+`deploy/apache-janatajweed.conf` (added once).
+
+The accounts server and the voice checker run on the same machine, behind `https://quranvideomaker.com/janatajweed/api/`:
+
+```sh
+deploy/deploy-server.sh     # uploads server/ and scripts/tajweed to /opt/janatajweed, then runs deploy/server/setup.sh there
+```
+
+`setup.sh` makes, once, a `janatajweed` system user, its own Postgres user and database, and `/opt/janatajweed/server/.env`
+(database password and session secret, made on the server and never copied anywhere). It installs the server's
+packages, a Python venv with CPU torch and its own ffmpeg, fetches the aligner model (1.2 GB), and starts two systemd
+services: `janatajweed-api` (Node, `127.0.0.1:8787`) and `janatajweed-voice` (`127.0.0.1:8790`, at most 4 CPUs and
+4 GB so Quran Video Maker's renders keep the rest). Logs: `journalctl -u janatajweed-api -u janatajweed-voice`.
+The Apache lines for `/janatajweed/api/` are in `deploy/apache-janatajweed.conf`; back up `site-quran.conf`, add them,
+then `apachectl configtest && systemctl reload httpd`.
 
 ## Server: accounts and sync (optional)
 
@@ -104,7 +117,7 @@ Without `SPEECH_URL` it is skipped.
 `android/` and `ios/` hold the native shells around the same web app. To build them:
 
 ```sh
-VITE_API_URL=https://your-server.example npm run app:sync   # build the web app and copy it into both shells
+VITE_API_URL=https://quranvideomaker.com/janatajweed npm run app:sync   # build the web app and copy it into both shells
 npm run app:android                                        # opens Android Studio: Run, or Build > Generate Signed Bundle
 npm run app:ios                                            # opens Xcode (on a Mac, after `cd ios/App && pod install`)
 ```

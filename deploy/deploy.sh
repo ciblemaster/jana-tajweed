@@ -2,7 +2,7 @@
 # Builds the web app for https://quranvideomaker.com/janatajweed and copies it to the quranvideomaker.com server.
 #   deploy/deploy.sh            builds, tests, and uploads to /var/www/janatajweed
 # Apache must already serve that folder: see deploy/apache-janatajweed.conf (one time).
-# Only the static app is deployed. Accounts and voice feedback need server/ running, which is not set up there yet.
+# Only the static app is deployed here. The accounts server and voice checker go with deploy/deploy-server.sh.
 set -euo pipefail
 BASE_PATH="${BASE_PATH:-/janatajweed}"
 HOST="${DEPLOY_HOST:-root@vmi3342910.contaboserver.net}"

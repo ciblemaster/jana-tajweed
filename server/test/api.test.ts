@@ -41,6 +41,15 @@ describe.skipIf(!url)('api', () => {
     await agent.get('/api/me').expect(401);
   });
 
+  it('lets the phone apps call with their cookie, and no other site', async () => {
+    const pre = await request(app).options('/api/me').set('Origin', 'capacitor://localhost');
+    expect(pre.status).toBe(204);
+    expect(pre.headers['access-control-allow-origin']).toBe('capacitor://localhost');
+    expect(pre.headers['access-control-allow-credentials']).toBe('true');
+    const other = await request(app).get('/api/voice').set('Origin', 'https://evil.example');
+    expect(other.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
   it('logs in with any letter case, and not with a wrong password', async () => {
     await request(app).post('/api/login').send({ email: 'mum@example.com', password: 'wrong one!' }).expect(401);
     const agent = request.agent(app);
