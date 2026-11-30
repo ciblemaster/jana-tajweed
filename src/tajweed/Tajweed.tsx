@@ -14,7 +14,9 @@ import { useRecorder } from './useRecorder';
 import { checkVerse, VoiceCheck, VoiceResultView } from './VoiceCheck';
 import { Corrections } from './Corrections';
 import { getRequest, mayRecord, noteRecorded, requestFromUrl, updateRequest, type VerseCheck } from '../parents/requests';
-import { saveTake } from '../parents/recordings';
+import { removeTakes, saveTake } from '../parents/recordings';
+import { noteReading, readingTakes, setReadingCheck } from '../parents/readings';
+import { recheckReadings } from '../parents/recheck';
 import { APP_TEXT as A } from '../core/appTexts';
 import { voiceAvailable, voiceOn } from '../account/voice';
 import { bandRules, currentProfile } from '../profiles/store';
@@ -187,7 +189,11 @@ export default function Tajweed() {
   const [voice, setVoice] = useState(false);
   const [voiceReady, setVoiceReady] = useState(false);
   useEffect(() => {
-    if (voiceOn()) void voiceAvailable().then(setVoice);
+    if (voiceOn()) void voiceAvailable().then((ok) => {
+      setVoice(ok);
+      // Takes kept while the voice check could not answer are heard now.
+      if (ok && kidId) void recheckReadings(kidId);
+    });
     // A requested reading is checked whenever the service answers; without it the grown-up sees "not checked yet".
     if (request) void voiceAvailable().then(setVoiceReady);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -330,6 +336,13 @@ export default function Tajweed() {
     const n = AYAHS[ayahAt].ayah;
     const asked = !!kidId && !!request && n >= request.from && n <= request.to;
     const canCheck = asked ? voiceReady : voice;
+    // Every take is kept on this device for the grown-ups' report, the newest of each verse.
+    const at = Date.now();
+    if (kidId) {
+      const dropped = noteReading(kidId, SURAH, n, null, at);
+      void saveTake(readingTakes(kidId, SURAH), n, take);
+      dropped.forEach((r) => void removeTakes(readingTakes(kidId, r.surah), [r.ayah]));
+    }
     if (!asked && !canCheck) return;
     const seq = (takeSeq.current.get(ayahAt) ?? 0) + 1;
     takeSeq.current.set(ayahAt, seq);
@@ -338,6 +351,7 @@ export default function Tajweed() {
     const heard = canCheck ? await checkVerse(TIMELINE, AYAHS[ayahAt].first, n, take) : null;
     if (takeSeq.current.get(ayahAt) !== seq) return;
     setChecks((all) => new Map(all).set(ayahAt, heard ?? 'none'));
+    if (kidId && heard) setReadingCheck(kidId, SURAH, n, at, heard);
     if (asked) {
       updateRequest(kidId!, request!.id, (r) => noteRecorded(r, n, heard));
       setRequest(getRequest(kidId!, request!.id));

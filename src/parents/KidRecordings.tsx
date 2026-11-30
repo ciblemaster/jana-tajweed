@@ -147,7 +147,7 @@ function RequestRow({ kid, r, onChange }: { kid: Profile; r: RecordingRequest; o
 }
 
 /** Plays the child's take of one verse, read from this device. */
-function TakeButton({ requestId, ayah }: { requestId: string; ayah: number }) {
+export function TakeButton({ requestId, ayah }: { requestId: string; ayah: number }) {
   const tx = useText();
   const [state, setState] = useState<'idle' | 'playing' | 'missing'>('idle');
   const audio = useRef<HTMLAudioElement | null>(null);

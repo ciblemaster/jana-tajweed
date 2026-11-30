@@ -1,4 +1,6 @@
 import type { WordState } from '../core';
+import { forgetReadings, readingTakes } from './readings';
+import { removeTakes } from './recordings';
 
 /**
  * Recordings a grown-up asks for. A child records their voice only inside one of these, unless the grown-up allowed
@@ -164,8 +166,10 @@ export function requestFromUrl(childId: string | undefined): RecordingRequest | 
   return getRequest(childId, new URLSearchParams(window.location.search).get('request'));
 }
 
-/** Everything a removed child had: their requests and the recording setting. The recordings go with removeRecordings. */
+/** Everything a removed child had: their requests, readings, recordings and the recording setting. */
 export function forgetChild(childId: string) {
+  forgetReadings(childId).forEach((r) => void removeTakes(readingTakes(childId, r.surah), [r.ayah]));
+  listRequests(childId).forEach((r) => void removeTakes(r.id, versesOf(r)));
   try {
     localStorage.removeItem(requestsKey(childId));
     localStorage.removeItem(modeKey(childId));

@@ -1,18 +1,19 @@
 import { RotateCcw, Volume2 } from 'lucide-react';
 import { APP_TEXT as A } from '../core/appTexts';
 import { fontStack } from '../core/fonts';
-import { fill, toArabicDigits, useLang, useText } from '../core/lang';
+import { fill, toArabicDigits, useLang, useText, type L } from '../core/lang';
+import { fixesOf } from '../parents/readings';
 import type { VerseCheck, VerseFix } from '../parents/requests';
 import { MUSHAF_FONT } from './theme';
 
 /** The most corrections shown for one verse: a child works on a few at a time. */
 export const FIXES_SHOWN = 3;
 
-/** The corrections of a verse, most needed first. A check kept before corrections were listed falls back to its tip. */
-export function fixesOf(check: VerseCheck): VerseFix[] {
-  if (check.fixes) return check.fixes;
-  const { tip } = check;
-  return tip.kind === 'great' || tip.kind === 'unheard' ? [] : tip.kind === 'say' ? [tip] : [{ ...tip, hum: false }];
+/** What to do about one correction, in words: say the word again, hold it longer, or hum it longer. */
+export function fixText(f: VerseFix, words: string[], tx: (text: L) => string): string {
+  const word = words[f.word];
+  if (f.kind === 'hold') return fill(tx(f.hum ? A.fixHum : A.tipHold), { word, n: f.counts });
+  return fill(tx(f.kind === 'say' ? A.tipSay : A.fixAlmost), { word });
 }
 
 /**
@@ -32,11 +33,7 @@ export function Corrections({ checks, waiting, hearing, onHear, onPractise }: {
   const tx = useText();
   const lang = useLang();
   const toFix = checks.filter(([, c]) => c.tip.kind === 'unheard' || fixesOf(c).length);
-  const say = (f: VerseFix, words: string[]) => {
-    const word = words[f.word];
-    if (f.kind === 'hold') return fill(tx(f.hum ? A.fixHum : A.tipHold), { word, n: f.counts });
-    return fill(tx(f.kind === 'say' ? A.tipSay : A.fixAlmost), { word });
-  };
+  const say = (f: VerseFix, words: string[]) => fixText(f, words, tx);
 
   return (
     <section className="tj-fixes" aria-live="polite">

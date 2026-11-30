@@ -166,6 +166,15 @@
 .jparents-request-title { display: grid; gap: 2px; margin: 0; }
 .jparents-request-title span { color: var(--tj-mute); font-weight: 700; font-size: 0.9rem; }
 .jparents-takes { display: flex; flex-wrap: wrap; gap: 8px; }
+.jparents-reading-sum { display: grid; gap: 2px; padding: 12px; border-radius: 14px; background: #eef4ff; }
+.jparents-reading-sum p { margin: 0; }
+.jparents-reading { background: #f6f7fb; }
+.jparents-reading[data-score='great'] { background: #ebfbee; }
+.jparents-reading[data-score='almost'] { background: #fff7e6; }
+.jparents-reading[data-score='practise'] { background: #fff0ec; }
+.jparents-reading .tj-voice-words { justify-content: flex-start; }
+.jparents-stars { display: inline-flex; gap: 1px; vertical-align: -2px; color: #e3a008; }
+.jparents-fixes { margin: 0; padding-inline-start: 18px; display: grid; gap: 4px; }
 .jparents-work p { margin: 0 0 4px; font-weight: 800; }
 .jparents-work ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 .jparents-words { font-size: 1.3rem; color: #c2410c; }

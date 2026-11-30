@@ -1,6 +1,7 @@
 import { ArrowLeft, Lock } from 'lucide-react';
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { AccountPanel } from '../account/AccountPanel';
+import { KidReadings } from './KidReadings';
 import { KidRecordings } from './KidRecordings';
 import { TAJWEED_RULES } from '../core';
 import { APP_TEXT as A } from '../core/appTexts';
@@ -124,6 +125,7 @@ export default function Parents() {
                     ))}
                   </div>
                 </fieldset>
+                <KidReadings kid={kid} />
                 <KidRecordings kid={kid} />
               </section>
             );

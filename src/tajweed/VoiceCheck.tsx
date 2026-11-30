@@ -1,6 +1,7 @@
 import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
-import { isHum, judgeRecitation, type CheckLetter, type TajweedTimeline, type VoiceResult } from '../core';
+import { buildTajweedTimeline, isHum, judgeRecitation, type CheckLetter, type TajweedTimeline, type VoiceResult } from '../core';
+import { loadSurah } from './surahs';
 import { checkRecitation } from '../account/voice';
 import { APP_TEXT as A } from '../core/appTexts';
 import { fontStack } from '../core/fonts';
@@ -81,4 +82,14 @@ export function VoiceCheck({ timeline, verseIndex, takeUrl }: { timeline: Tajwee
       {state === 'failed' && <p className="tj-voice-tip" role="alert">{tx(A.voiceFailed)}</p>}
     </div>
   );
+}
+
+const timelines = new Map<number, Promise<TajweedTimeline>>();
+
+/** Checks a verse recorded earlier, from the surah's own data: for takes kept while the voice check was away. */
+export async function checkStoredVerse(surah: number, ayah: number, take: Blob): Promise<VerseCheck | null> {
+  if (!timelines.has(surah)) timelines.set(surah, loadSurah(surah, null).then(buildTajweedTimeline));
+  const timeline = await timelines.get(surah)!.catch(() => null);
+  const verseIndex = timeline ? timeline.verses.findIndex((v) => v.ayah === ayah) : -1;
+  return timeline && verseIndex >= 0 ? checkVerse(timeline, verseIndex, ayah, take) : null;
 }
