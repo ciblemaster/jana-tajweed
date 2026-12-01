@@ -2,10 +2,10 @@ import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { buildTajweedTimeline, isHum, judgeRecitation, type CheckLetter, type TajweedTimeline, type VoiceResult } from '../core';
 import { loadSurah } from './surahs';
-import { checkRecitation } from '../account/voice';
+import { checkRecitation, checkRecitationWhy, type VoiceProblem } from '../account/voice';
 import { APP_TEXT as A } from '../core/appTexts';
 import { fontStack } from '../core/fonts';
-import { fill, useText } from '../core/lang';
+import { fill, useText, type L } from '../core/lang';
 import type { VerseCheck } from '../parents/requests';
 import { MUSHAF_FONT } from './theme';
 
@@ -23,9 +23,15 @@ export function verseForCheck(timeline: TajweedTimeline, verseIndex: number): { 
 
 /** Sends a recorded verse to be heard and judged. Null when the voice check could not hear it (no service, no network). */
 export async function checkVerse(timeline: TajweedTimeline, verseIndex: number, ayah: number, take: Blob): Promise<VerseCheck | null> {
+  const check = await checkVerseWhy(timeline, verseIndex, ayah, take);
+  return 'problem' in check ? null : check;
+}
+
+/** As checkVerse, with why the verse could not be heard. */
+export async function checkVerseWhy(timeline: TajweedTimeline, verseIndex: number, ayah: number, take: Blob): Promise<VerseCheck | { problem: VoiceProblem }> {
   const { letters, words } = verseForCheck(timeline, verseIndex);
-  const heard = await checkRecitation(letters, take);
-  if (!heard) return null;
+  const heard = await checkRecitationWhy(letters, take);
+  if (!Array.isArray(heard)) return { problem: heard };
   const { words: states, tip, fixes } = judgeRecitation(letters, heard);
   return {
     ayah,
@@ -34,6 +40,11 @@ export async function checkVerse(timeline: TajweedTimeline, verseIndex: number, 
     tip: tip.kind === 'hold' ? { kind: 'hold', word: tip.word, counts: tip.counts } : tip,
     fixes: fixes.map((f) => (f.kind === 'hold' ? { kind: 'hold', word: f.word, counts: f.counts, hum: isHum(f.rule) } : f))
   };
+}
+
+/** What the child is told when a recorded verse could not be checked. */
+export function problemText(problem: VoiceProblem): L {
+  return { signed_out: A.whySignedOut, turned_off: A.whyTurnedOff, unavailable: A.whyUnavailable, bad_audio: A.tipUnheard, busy: A.whyBusy, failed: A.voiceFailed }[problem];
 }
 
 /** Each word green, orange or grey, and the one tip. */

@@ -11,14 +11,15 @@ import { GAME_SURAHS, gameUrl, surahInfo, surahName } from './surahs';
 import { turnDue } from './turns';
 import { useRecitation } from './useRecitation';
 import { useRecorder } from './useRecorder';
-import { checkVerse, VoiceCheck, VoiceResultView } from './VoiceCheck';
+import { checkVerseWhy, problemText, VoiceCheck, VoiceResultView } from './VoiceCheck';
 import { Corrections } from './Corrections';
 import { getRequest, mayRecord, noteRecorded, requestFromUrl, updateRequest, type VerseCheck } from '../parents/requests';
 import { removeTakes, saveTake } from '../parents/recordings';
 import { noteReading, readingTakes, setReadingCheck } from '../parents/readings';
 import { recheckReadings } from '../parents/recheck';
 import { APP_TEXT as A } from '../core/appTexts';
-import { voiceAvailable, voiceOn } from '../account/voice';
+import { voiceAvailable, voiceState, type VoiceProblem } from '../account/voice';
+import { readAccount } from '../account/sync';
 import { bandRules, currentProfile } from '../profiles/store';
 import './tajweed.css';
 
@@ -70,7 +71,7 @@ export default function Tajweed() {
   const [canRecord] = useState(() => mayRecord(kidId, requestFromUrl(kidId), SURAH));
   /** The voice check of each verse recorded here (a requested reading, or any verse with voice feedback on): being
    * heard, heard, or not heard (no service). Shown verse by verse, and all together as corrections at the end. */
-  const [checks, setChecks] = useState<Map<number, VerseCheck | 'checking' | 'none'>>(new Map());
+  const [checks, setChecks] = useState<Map<number, VerseCheck | 'checking' | { problem: VoiceProblem }>>(new Map());
   /** After each verse the recording waits for the child to recite it alone; on by default where children repeat. */
   const [myTurn, setMyTurn] = useState(HAS_CHILDREN || MODE === 'memorise' || !!request);
   const [turn, setTurn] = useState<Turn | null>(null);
@@ -188,11 +189,14 @@ export default function Tajweed() {
   /** Voice feedback, when a grown-up turned it on and the server can check recordings. */
   const [voice, setVoice] = useState(false);
   const [voiceReady, setVoiceReady] = useState(false);
+  /** Why recordings made now would not be checked, so the child is told rather than seeing nothing. */
+  const [voiceWhy, setVoiceWhy] = useState<VoiceProblem | null>(null);
   useEffect(() => {
-    if (voiceOn()) void voiceAvailable().then((ok) => {
-      setVoice(ok);
+    void voiceState().then((state) => {
+      setVoice(state === 'on');
+      setVoiceWhy(state === 'on' ? null : state);
       // Takes kept while the voice check could not answer are heard now.
-      if (ok && kidId) void recheckReadings(kidId);
+      if (state === 'on' && kidId) void recheckReadings(kidId);
     });
     // A requested reading is checked whenever the service answers; without it the grown-up sees "not checked yet".
     if (request) void voiceAvailable().then(setVoiceReady);
@@ -343,14 +347,15 @@ export default function Tajweed() {
       void saveTake(readingTakes(kidId, SURAH), n, take);
       dropped.forEach((r) => void removeTakes(readingTakes(kidId, r.surah), [r.ayah]));
     }
-    if (!asked && !canCheck) return;
     const seq = (takeSeq.current.get(ayahAt) ?? 0) + 1;
     takeSeq.current.set(ayahAt, seq);
     if (asked) await saveTake(request!.id, n, take);
-    setChecks((all) => new Map(all).set(ayahAt, canCheck ? 'checking' : 'none'));
-    const heard = canCheck ? await checkVerse(TIMELINE, AYAHS[ayahAt].first, n, take) : null;
+    const whyNot: VoiceProblem = !readAccount() ? 'signed_out' : asked ? 'unavailable' : (voiceWhy ?? 'unavailable');
+    setChecks((all) => new Map(all).set(ayahAt, canCheck ? 'checking' : { problem: whyNot }));
+    const got = canCheck ? await checkVerseWhy(TIMELINE, AYAHS[ayahAt].first, n, take) : { problem: whyNot };
     if (takeSeq.current.get(ayahAt) !== seq) return;
-    setChecks((all) => new Map(all).set(ayahAt, heard ?? 'none'));
+    setChecks((all) => new Map(all).set(ayahAt, got));
+    const heard = 'problem' in got ? null : got;
     if (kidId && heard) setReadingCheck(kidId, SURAH, n, at, heard);
     if (asked) {
       updateRequest(kidId!, request!.id, (r) => noteRecorded(r, n, heard));
@@ -703,11 +708,11 @@ export default function Tajweed() {
                     <button className="tj-pill tj-hear" aria-pressed={hearing === 'sheikh'} onClick={() => (hearing === 'sheikh' ? hush() : hearSheikh(turn.ayah))}><User size={18} strokeWidth={2.5} />{tx(T.listenSheikh)}</button>
                   </div>
                   {checks.get(turn.ayah) === 'checking' && <p className="tj-voice-tip" aria-live="polite">{tx(A.checking)}</p>}
-                  {typeof checks.get(turn.ayah) === 'object' && (
+                  {isHeard(checks.get(turn.ayah)) && (
                     <div className="tj-voice" aria-live="polite"><VoiceResultView {...(checks.get(turn.ayah) as VerseCheck)} /></div>
                   )}
                   {request?.recordedAt && checks.has(turn.ayah) && <p className="tj-voice-tip" role="status">{tx(A.requestDone)}</p>}
-                  {!voice && (checks.get(turn.ayah) ?? 'none') === 'none' && <p className="jg-ask-hint">{tx(A.voiceHint)}</p>}
+                  {problemOf(checks.get(turn.ayah)) && <p className="jg-ask-hint" role="status">{tx(problemText(problemOf(checks.get(turn.ayah))!))}</p>}
                   {voice && !checks.has(turn.ayah) && takes.has(turn.ayah) && <VoiceCheck key={`${turn.ayah}-${takes.get(turn.ayah)}`} timeline={TIMELINE} verseIndex={AYAHS[turn.ayah].first} takeUrl={takes.get(turn.ayah)!} />}
                   <div className="tj-check">
                     <button className="tj-pill" onClick={() => compareDone(true)}><RotateCcw size={18} strokeWidth={2.5} />{tx(T.recordAgain)}</button>
@@ -762,9 +767,10 @@ export default function Tajweed() {
                 {result?.awards.map((id) => (
                   <p key={id} className="tj-new-award"><Medal size={20} strokeWidth={2.5} aria-hidden /><strong>{tx(T.newAward)}</strong> {tx(AWARD_TEXT[id].name)}</p>
                 ))}
-                {[...checks.values()].some((c) => c !== 'none') && (
+                {checks.size > 0 && (
                   <Corrections
-                    checks={[...checks.entries()].filter((e): e is [number, VerseCheck] => typeof e[1] === 'object').sort((a, b) => a[0] - b[0])}
+                    checks={[...checks.entries()].filter((e): e is [number, VerseCheck] => isHeard(e[1])).sort((a, b) => a[0] - b[0])}
+                    problem={[...checks.values()].map(problemOf).find(Boolean)}
                     waiting={[...checks.values()].includes('checking')}
                     hearing={hearingWord}
                     onHear={hearWord}
@@ -851,3 +857,9 @@ export default function Tajweed() {
     </div>
   );
 }
+
+type CheckState = VerseCheck | 'checking' | { problem: VoiceProblem } | undefined;
+/** A verse the voice check heard. */
+const isHeard = (c: CheckState): c is VerseCheck => typeof c === 'object' && !('problem' in c);
+/** Why a recorded verse was not heard, if it was not. */
+const problemOf = (c: CheckState): VoiceProblem | undefined => (typeof c === 'object' && 'problem' in c ? c.problem : undefined);

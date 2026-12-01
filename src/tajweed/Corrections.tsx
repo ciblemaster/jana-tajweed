@@ -5,6 +5,8 @@ import { fill, toArabicDigits, useLang, useText, type L } from '../core/lang';
 import { fixesOf } from '../parents/readings';
 import type { VerseCheck, VerseFix } from '../parents/requests';
 import { MUSHAF_FONT } from './theme';
+import { problemText } from './VoiceCheck';
+import type { VoiceProblem } from '../account/voice';
 
 /** The most corrections shown for one verse: a child works on a few at a time. */
 export const FIXES_SHOWN = 3;
@@ -20,9 +22,11 @@ export function fixText(f: VerseFix, words: string[], tx: (text: L) => string): 
  * At the end of a surah: each verse the voice check heard with something to correct, the word and what to do, a
  * button to hear the sheikh say that word, and one to practise the verse again.
  */
-export function Corrections({ checks, waiting, hearing, onHear, onPractise }: {
+export function Corrections({ checks, problem, waiting, hearing, onHear, onPractise }: {
   /** The verses heard, in order, by their place in the surah's verses. */
   checks: [number, VerseCheck][];
+  /** Why some recorded verses could not be heard, if any could not. */
+  problem?: VoiceProblem;
   /** Whether some verses are still being heard. */
   waiting: boolean;
   /** The word whose sheikh recitation is playing, as `verse:word`. */
@@ -38,7 +42,8 @@ export function Corrections({ checks, waiting, hearing, onHear, onPractise }: {
   return (
     <section className="tj-fixes" aria-live="polite">
       <h3>{tx(A.fixesTitle)} <small className="tj-trial">{tx(A.trial)}</small></h3>
-      {!toFix.length && !waiting && <p className="tj-voice-tip">{tx(A.fixesNone)}</p>}
+      {problem && <p className="tj-voice-tip" role="status">{tx(problemText(problem))}</p>}
+      {!toFix.length && !waiting && !problem && <p className="tj-voice-tip">{tx(A.fixesNone)}</p>}
       {toFix.map(([at, check]) => (
         <article key={at} className="tj-fix-verse">
           <p className="tj-fix-label">{fill(tx(A.fixesVerse), { n: lang === 'ar' ? toArabicDigits(check.ayah) : check.ayah })}</p>
