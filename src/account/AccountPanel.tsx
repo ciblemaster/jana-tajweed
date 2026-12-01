@@ -24,7 +24,7 @@ export function AccountPanel({ onSynced }: { onSynced: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<keyof typeof A | null>(null);
   const [voice, setVoice] = useState(voiceOn);
-  const [canVoice, setCanVoice] = useState(false);
+  const [canVoice, setCanVoice] = useState<boolean | null>(null);
   useEffect(() => {
     if (account) void voiceAvailable().then(setCanVoice);
   }, [account]);
@@ -70,6 +70,7 @@ export function AccountPanel({ onSynced }: { onSynced: () => void }) {
             <RefreshCw size={18} strokeWidth={2.5} aria-hidden /> {tx(busy ? A.syncing : A.syncNow)}
           </button>
           {error && <p className="jp-note jaccount-error" role="alert">{tx(A[error])}</p>}
+          {canVoice === false && <p className="jp-note jaccount-error" role="status">{tx(A.voiceDown)}</p>}
           {canVoice && (
             <div className="jaccount-voice">
               <h3><Sparkles size={20} strokeWidth={2.5} aria-hidden /> {tx(A.voiceTitle)}</h3>
