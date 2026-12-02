@@ -41,6 +41,13 @@ describe.skipIf(!url)('api', () => {
     await agent.get('/api/me').expect(401);
   });
 
+  it('never lets an answer be cached, so a phone never gets an empty "not modified" instead of the answer', async () => {
+    const first = await request(app).get('/api/voice').expect(200);
+    expect(first.headers['cache-control']).toBe('no-store');
+    expect(first.headers.etag).toBeUndefined();
+    await request(app).get('/api/voice').set('If-None-Match', 'W/"12-anything"').expect(200);
+  });
+
   it('lets the phone apps call with their cookie, and no other site', async () => {
     const pre = await request(app).options('/api/me').set('Origin', 'capacitor://localhost');
     expect(pre.status).toBe(204);

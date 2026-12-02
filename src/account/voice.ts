@@ -25,7 +25,8 @@ export function setVoiceOn(on: boolean) {
 /** Whether the server can check recordings at all. */
 export async function voiceAvailable(): Promise<boolean> {
   try {
-    const res = await fetch(apiUrl('/voice'), { credentials: 'include' });
+    // Never from a cache: a stale or empty "not modified" answer would turn voice feedback off.
+    const res = await fetch(apiUrl('/voice'), { credentials: 'include', cache: 'no-store' });
     return res.ok && ((await res.json()) as { available: boolean }).available;
   } catch {
     return false;

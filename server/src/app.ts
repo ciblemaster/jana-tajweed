@@ -74,6 +74,13 @@ export function createApp(db: Db, options: Options) {
   const tries = limiter();
 
   app.set('trust proxy', 1);
+  // Answers are about this moment and this family: never cached. With an ETag the iPhone app's HTTP layer asked
+  // "changed?" and handed the app an empty 304, which it read as "voice feedback off", so no recording was checked.
+  app.set('etag', false);
+  app.use('/api', (_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
   // The phone and tablet apps run from their own origin. Their calls normally go through the native HTTP layer, which
   // has no cross-site rules; this lets a call made from the web view through as well, with its cookie.
   app.use('/api', (req, res, next) => {

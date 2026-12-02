@@ -50,6 +50,7 @@ async function api<T>(method: string, path: string, body?: unknown): Promise<T> 
     res = await fetch(apiUrl(path), {
       method,
       credentials: 'include',
+      cache: 'no-store',
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body)
     });
