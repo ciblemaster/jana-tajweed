@@ -461,7 +461,7 @@ export default function Tajweed() {
 
   // The child's voice is recorded for the whole of their turn.
   useEffect(() => {
-    if (turn?.phase === 'recite' && recordOnRef.current) recorder.start();
+    if (turn?.phase === 'recite' && recordOnRef.current) void recorder.start();
   }, [turn, recorder.start]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Takes are let go when the page is.
