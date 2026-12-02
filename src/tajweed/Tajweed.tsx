@@ -8,7 +8,7 @@ import { RuleCard } from './RuleCard';
 import { awards, earn, isOpen, readProgress, STARS, won, type Progress, type Star as StarKind } from './progress';
 import { ayahOf, AYAHS, DISPLAY_FONT, HAS_CHILDREN, lastWordEndedBy, leadRule, MODE, MUSHAF_FONT, RuleMark, RULES_USED, shownText, SURAH, switchTrial, TIMELINE, TRIAL, wordOfLetter, WORDS } from './rules';
 import { GAME_SURAHS, gameUrl, surahInfo, surahName } from './surahs';
-import { turnDue } from './turns';
+import { checkNote, turnDue } from './turns';
 import { useRecitation } from './useRecitation';
 import { useRecorder } from './useRecorder';
 import { checkVerse, VoiceCheck, VoiceResultView } from './VoiceCheck';
@@ -559,6 +559,8 @@ export default function Tajweed() {
   /** Memorising, on the child's turn: the verse is covered, but for its first word. */
   const covered = MODE === 'memorise' && turn?.phase === 'recite' && !peeking;
   const info = surahInfo(SURAH);
+  const turnCheck = turn ? checks.get(turn.ayah) : undefined;
+  const note = checkNote(voice, typeof turnCheck === 'object' ? 'heard' : turnCheck);
   const nextSurah = GAME_SURAHS[GAME_SURAHS.findIndex((s) => s.n === SURAH) + 1];
   const now = reached >= current.first && reached <= current.last ? reached : -1;
   const sounding = playing && card === null && !finished && !turn;
@@ -702,12 +704,13 @@ export default function Tajweed() {
                     <button className="tj-pill tj-hear" aria-pressed={hearing === 'me'} onClick={() => (hearing === 'me' ? hush() : hearMe(turn.ayah))}><Mic size={18} strokeWidth={2.5} />{tx(T.listenMe)}</button>
                     <button className="tj-pill tj-hear" aria-pressed={hearing === 'sheikh'} onClick={() => (hearing === 'sheikh' ? hush() : hearSheikh(turn.ayah))}><User size={18} strokeWidth={2.5} />{tx(T.listenSheikh)}</button>
                   </div>
-                  {checks.get(turn.ayah) === 'checking' && <p className="tj-voice-tip" aria-live="polite">{tx(A.checking)}</p>}
+                  {note === 'checking' && <p className="tj-voice-tip" aria-live="polite">{tx(A.checking)}</p>}
+                  {note === 'failed' && <p className="tj-voice-tip" role="alert">{tx(A.voiceFailed)}</p>}
                   {typeof checks.get(turn.ayah) === 'object' && (
                     <div className="tj-voice" aria-live="polite"><VoiceResultView {...(checks.get(turn.ayah) as VerseCheck)} /></div>
                   )}
                   {request?.recordedAt && checks.has(turn.ayah) && <p className="tj-voice-tip" role="status">{tx(A.requestDone)}</p>}
-                  {!voice && (checks.get(turn.ayah) ?? 'none') === 'none' && <p className="jg-ask-hint">{tx(A.voiceHint)}</p>}
+                  {note === 'askGrownUp' && <p className="jg-ask-hint">{tx(A.voiceHint)}</p>}
                   {voice && !checks.has(turn.ayah) && takes.has(turn.ayah) && <VoiceCheck key={`${turn.ayah}-${takes.get(turn.ayah)}`} timeline={TIMELINE} verseIndex={AYAHS[turn.ayah].first} takeUrl={takes.get(turn.ayah)!} />}
                   <div className="tj-check">
                     <button className="tj-pill" onClick={() => compareDone(true)}><RotateCcw size={18} strokeWidth={2.5} />{tx(T.recordAgain)}</button>
