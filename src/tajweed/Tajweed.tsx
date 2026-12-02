@@ -8,7 +8,7 @@ import { RuleCard } from './RuleCard';
 import { awards, earn, isOpen, readProgress, STARS, won, type Progress, type Star as StarKind } from './progress';
 import { ayahOf, AYAHS, DISPLAY_FONT, HAS_CHILDREN, lastWordEndedBy, leadRule, MODE, MUSHAF_FONT, RuleMark, RULES_USED, shownText, SURAH, switchTrial, TIMELINE, TRIAL, wordOfLetter, WORDS } from './rules';
 import { GAME_SURAHS, gameUrl, surahInfo, surahName } from './surahs';
-import { checkNote, turnDue } from './turns';
+import { checkNote, recordFromStart, turnDue } from './turns';
 import { useRecitation } from './useRecitation';
 import { useRecorder } from './useRecorder';
 import { checkVerse, VoiceCheck, VoiceResultView } from './VoiceCheck';
@@ -278,12 +278,14 @@ export default function Tajweed() {
     goTo(0, true);
   }, [goTo]);
 
-  // A requested reading starts at its first verse, with the microphone on.
+  // A requested reading starts at its first verse. The microphone is on from the start there, and wherever recording is
+  // allowed any time with voice feedback on.
   useEffect(() => {
-    if (!request || !canRecord) return;
-    const at = AYAHS.findIndex((a) => a.ayah === request.from);
-    if (at > 0) goTo(AYAHS[at].first, false);
-    void recorder.enable().then((ok) => ok && setRecordOn(true));
+    if (request && canRecord) {
+      const at = AYAHS.findIndex((a) => a.ayah === request.from);
+      if (at > 0) goTo(AYAHS[at].first, false);
+    }
+    if (recordFromStart(canRecord, !!request, voiceOn())) void recorder.enable().then((ok) => ok && setRecordOn(true));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The surah is finished: its stars are kept on this device, and any award they win is announced once.

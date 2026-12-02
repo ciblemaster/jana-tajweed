@@ -16,3 +16,12 @@ export function checkNote(voice: boolean, state: 'checking' | 'none' | 'heard' |
   if (!voice) return state === 'heard' ? null : 'askGrownUp';
   return state === 'none' ? 'failed' : null;
 }
+
+/**
+ * Whether "Record my voice" is on when a surah opens: for a reading a grown-up asked for, and whenever a grown-up
+ * allowed recording any time and turned voice feedback on, so the child never recites with the microphone off by
+ * mistake and gets no corrections.
+ */
+export function recordFromStart(canRecord: boolean, asked: boolean, voiceOn: boolean): boolean {
+  return canRecord && (asked || voiceOn);
+}
