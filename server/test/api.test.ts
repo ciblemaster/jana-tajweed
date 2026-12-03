@@ -151,8 +151,8 @@ describe.skipIf(!url)('voice feedback', () => {
   const audio = Buffer.from('fake audio').toString('base64');
 
   it('says whether voice feedback is available', async () => {
-    expect((await request(voiceApp).get('/api/voice')).body).toEqual({ available: true });
-    expect((await request(createApp(db, { secret: 'test' })).get('/api/voice')).body).toEqual({ available: false });
+    expect((await request(voiceApp).get('/api/voice')).body).toMatchObject({ available: true });
+    expect((await request(createApp(db, { secret: 'test' })).get('/api/voice')).body).toMatchObject({ available: false });
   });
 
   it('needs a grown-up signed in, and a well-formed verse', async () => {

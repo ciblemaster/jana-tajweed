@@ -96,7 +96,7 @@ export function createApp(db: Db, options: Options) {
   });
   // A recording for voice feedback is bigger than anything else: it gets its own limit on its own route.
   const smallJson = express.json({ limit: '256kb' });
-  app.use((req, res, next) => (req.path === '/api/voice/check' ? next() : smallJson(req, res, next)));
+  app.use((req, res, next) => (req.path === '/api/voice/check' || req.path === '/api/voice/hear' ? next() : smallJson(req, res, next)));
   app.use(
     '/api',
     session({
@@ -225,17 +225,51 @@ export function createApp(db: Db, options: Options) {
   );
 
   // Voice feedback: the recording passes through to the speech service and is kept nowhere, not even in a log.
-  let speechUp: { ok: boolean; at: number } = { ok: false, at: 0 };
-  const speechAvailable = async () => {
-    if (!options.speechUrl) return false;
-    if (Date.now() - speechUp.at < 60_000) return speechUp.ok;
-    const ok = await fetch(`${options.speechUrl}/health`, { signal: AbortSignal.timeout(2000) }).then((r) => r.ok, () => false);
-    speechUp = { ok, at: Date.now() };
-    return ok;
+  let speechUp: { ok: boolean; live: boolean; at: number } = { ok: false, live: false, at: 0 };
+  const speechState = async () => {
+    if (!options.speechUrl) return { ok: false, live: false };
+    if (Date.now() - speechUp.at < 60_000) return speechUp;
+    const health = await fetch(`${options.speechUrl}/health`, { signal: AbortSignal.timeout(2000) }).then((r) => (r.ok ? (r.json() as Promise<{ live?: boolean }>) : null), () => null);
+    speechUp = { ok: !!health, live: !!health?.live, at: Date.now() };
+    return speechUp;
   };
+  const speechAvailable = async () => (await speechState()).ok;
   const checks = new Map<string, number[]>();
 
-  app.get('/api/voice', wrap(async (_req, res) => res.json({ available: await speechAvailable() })));
+  app.get('/api/voice', wrap(async (_req, res) => {
+    const { ok, live } = await speechState();
+    res.json({ available: ok, live });
+  }));
+
+  // Live recitation: a phrase of the child's voice at a time, as raw samples; the words heard come back. A reading
+  // sends about one a second, so the limit is on the minutes of listening: twenty an hour for a family.
+  const hearing = new Map<string, number[]>();
+  app.post(
+    '/api/voice/hear',
+    signedIn,
+    express.json({ limit: '2mb' }),
+    wrap(async (req, res) => {
+      const { audio } = req.body ?? {};
+      if (typeof audio !== 'string' || !audio.length) return res.status(400).json({ error: 'bad_request' });
+      const id = req.session.parentId!;
+      const recent = (hearing.get(id) ?? []).filter((t) => Date.now() - t < 3600_000);
+      if (recent.length >= 1500) return res.status(429).json({ error: 'too_many' });
+      hearing.set(id, [...recent, Date.now()]);
+      if (!(await speechState()).live) return res.status(503).json({ error: 'unavailable' });
+      const answer = await fetch(`${options.speechUrl}/hear`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ audio }),
+        signal: AbortSignal.timeout(20_000)
+      }).catch(() => null);
+      if (!answer) {
+        speechUp = { ok: false, live: false, at: Date.now() };
+        return res.status(503).json({ error: 'unavailable' });
+      }
+      if (!answer.ok) return res.status(answer.status === 422 ? 422 : 502).json({ error: 'speech' });
+      res.json(await answer.json());
+    })
+  );
 
   app.post(
     '/api/voice/check',
@@ -264,7 +298,7 @@ export function createApp(db: Db, options: Options) {
         signal: AbortSignal.timeout(30_000)
       }).catch(() => null);
       if (!answer) {
-        speechUp = { ok: false, at: Date.now() };
+        speechUp = { ok: false, live: false, at: Date.now() };
         return res.status(503).json({ error: 'unavailable' });
       }
       if (answer.status === 422) return res.status(422).json({ error: 'bad_audio' });

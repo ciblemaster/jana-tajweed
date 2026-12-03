@@ -5,3 +5,4 @@ export * from './fatiha-mms';
 export * from './falaq';
 export * from './feedback';
 export * from './follow';
+export * from './live';

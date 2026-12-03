@@ -11,7 +11,10 @@ The model (1.2 GB) is downloaded on the first start. ffmpeg must be installed.
 
 POST /align  {"letters": [{"text": "قُ", "rule": null, "word": 0}, ...], "audio": "<base64 of the recording>"}
   → {"heard": [{"startMs": 120, "endMs": 260, "score": 0.81} or null for each letter], "durationMs": 3400}
-GET /health  → {"ok": true}
+POST /hear   {"audio": "<base64 of 16 kHz mono 16-bit samples, a phrase of at most 25 s>"}
+  → {"text": "the words heard, in Arabic"}       (live recitation; needs `uv pip install transformers==4.46.3`)
+POST /hear   {"audio": the same, "letters": [...]} → {"heard": [...]} as /align, for the words of that phrase
+GET /health  → {"ok": true, "live": true when /hear is there}
 """
 import base64
 import json
@@ -72,7 +75,8 @@ class Aligner:
         self.dictionary = bundle.get_dict(star=None)
         self.lock = threading.Lock()
 
-    def align(self, letters, audio_bytes):
+    def align(self, letters, audio_bytes, raw=False):
+        """Where each letter is heard. `raw` sound is 16 kHz mono 16-bit samples, as live recitation sends it."""
         torch = self.torch
         flat = flatten(letters)
         tokens, owner = [], []
@@ -80,7 +84,11 @@ class Aligner:
             for ch in letter['said']:
                 tokens.append(self.dictionary[ch])
                 owner.append(i)
-        samples = torch.frombuffer(bytearray(decode(audio_bytes)), dtype=torch.float32)
+        if raw:
+            audio_bytes = audio_bytes[: MAX_SECONDS * RATE * 2]
+            samples = torch.frombuffer(bytearray(audio_bytes[: len(audio_bytes) - len(audio_bytes) % 2]), dtype=torch.int16).float() / 32768
+        else:
+            samples = torch.frombuffer(bytearray(decode(audio_bytes)), dtype=torch.float32)
         duration_ms = len(samples) / RATE * 1000
         heard = [None] * len(flat)
         if not tokens or len(samples) < RATE // 4:
@@ -111,8 +119,47 @@ class Aligner:
         return {'heard': heard, 'durationMs': duration_ms}
 
 
+class Listener:
+    """Live recitation: the words heard in a few seconds of a child's voice, by a Whisper model trained on the Quran.
+
+    Loaded only when the `transformers` package is installed; without it the service still aligns, and /health says
+    it cannot listen live.
+    """
+
+    MODEL = os.environ.get('LISTEN_MODEL', 'tarteel-ai/whisper-base-ar-quran')
+    # The app sends a phrase at a time, cut at the child's pauses.
+    MAX_SECONDS = 25
+    # Below this loudness there is no voice: Whisper makes words up from silence, so it is not asked.
+    QUIET = 0.004
+
+    def __init__(self):
+        import torch
+        from transformers import WhisperForConditionalGeneration, WhisperProcessor
+
+        self.torch = torch
+        self.processor = WhisperProcessor.from_pretrained(self.MODEL)
+        self.model = WhisperForConditionalGeneration.from_pretrained(self.MODEL)
+        self.model.eval()
+        self.lock = threading.Lock()
+
+    def hear(self, pcm):
+        """The words in 16 kHz mono 16-bit samples."""
+        torch = self.torch
+        pcm = pcm[: self.MAX_SECONDS * RATE * 2]
+        pcm = pcm[: len(pcm) - len(pcm) % 2]
+        samples = torch.frombuffer(bytearray(pcm), dtype=torch.int16).float() / 32768
+        if len(samples) < RATE // 3 or float(samples.pow(2).mean().sqrt()) < self.QUIET:
+            return ''
+        features = self.processor(samples.numpy(), sampling_rate=RATE, return_tensors='pt').input_features
+        with self.lock, torch.inference_mode():
+            # About three words a second at the very most.
+            ids = self.model.generate(features, max_new_tokens=min(200, 24 + int(len(samples) / RATE * 12)))
+        return self.processor.batch_decode(ids, skip_special_tokens=True)[0].strip()
+
+
 class Handler(BaseHTTPRequestHandler):
     aligner = None
+    listener = None
 
     def reply(self, status, body):
         data = json.dumps(body).encode()
@@ -124,15 +171,31 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == '/health':
-            return self.reply(200, {'ok': True})
+            return self.reply(200, {'ok': True, 'live': self.listener is not None})
         self.reply(404, {'error': 'not_found'})
 
     def do_POST(self):
-        if self.path != '/align':
+        if self.path not in ('/align', '/hear'):
             return self.reply(404, {'error': 'not_found'})
         length = int(self.headers.get('Content-Length', 0))
         if length <= 0 or length > MAX_BODY:
             return self.reply(413, {'error': 'too_large'})
+        if self.path == '/hear':
+            if not self.listener:
+                return self.reply(503, {'error': 'no_listener'})
+            try:
+                body = json.loads(self.rfile.read(length))
+                pcm, letters = base64.b64decode(body['audio']), body.get('letters')
+                if letters is not None and (not isinstance(letters, list) or not letters or len(letters) > 400):
+                    raise ValueError('letters')
+            except Exception:  # noqa: BLE001
+                return self.reply(400, {'error': 'bad_request'})
+            try:
+                if letters is not None:
+                    return self.reply(200, self.aligner.align(letters, pcm, raw=True))
+                return self.reply(200, {'text': self.listener.hear(pcm)})
+            except Exception:  # noqa: BLE001 - always answer
+                return self.reply(422, {'error': 'bad_audio'})
         try:
             body = json.loads(self.rfile.read(length))
             letters, audio = body['letters'], base64.b64decode(body['audio'])
@@ -153,6 +216,10 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     Handler.aligner = Aligner()
+    try:
+        Handler.listener = Listener()
+    except Exception as error:  # noqa: BLE001 - no transformers, or the model could not be fetched: no live listening
+        print(f'Live listening is off: {error}', flush=True)
     port = int(os.environ.get('SPEECH_PORT', 8790))
     server = ThreadingHTTPServer(('127.0.0.1', port), Handler)
     print(f'Voice feedback service on http://127.0.0.1:{port}', flush=True)
