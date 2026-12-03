@@ -22,15 +22,48 @@ export function setVoiceOn(on: boolean) {
   }
 }
 
-/** Whether the server can check recordings at all. */
-export async function voiceAvailable(): Promise<boolean> {
+/** What the server can do with a child's voice: check a recording, and listen live. */
+async function voiceState(): Promise<{ available: boolean; live: boolean }> {
   try {
-    // Never from a cache: a stale or empty "not modified" answer would turn voice feedback off.
-    const res = await fetch(apiUrl('/voice'), { credentials: 'include', cache: 'no-store' });
-    return res.ok && ((await res.json()) as { available: boolean }).available;
+    const res = await fetch(apiUrl('/voice'), { credentials: 'include' });
+    const body = res.ok ? ((await res.json()) as { available?: boolean; live?: boolean }) : {};
+    return { available: !!body.available, live: !!body.live };
   } catch {
-    return false;
+    return { available: false, live: false };
   }
+}
+
+/** Whether the server can check recordings at all. */
+export const voiceAvailable = async (): Promise<boolean> => (await voiceState()).available;
+/** Whether the server can listen to a recitation live. */
+export const liveAvailable = async (): Promise<boolean> => (await voiceState()).live;
+
+function pcmBase64(pcm: Int16Array): string {
+  const bytes = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(text);
+}
+
+async function hear(body: object): Promise<{ text?: string; heard?: Heard[] } | null> {
+  try {
+    const res = await fetch(apiUrl('/voice/hear'), { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    return res.ok ? ((await res.json()) as { text?: string; heard?: Heard[] }) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Live recitation: the words in a phrase of the child's voice. It is heard and forgotten; null when it could not be. */
+export async function hearPhrase(pcm: Int16Array): Promise<string | null> {
+  const answer = await hear({ audio: pcmBase64(pcm) });
+  return typeof answer?.text === 'string' ? answer.text : null;
+}
+
+/** Live recitation: where each letter of these words is in the phrase. */
+export async function alignPhrase(letters: CheckLetter[], pcm: Int16Array): Promise<Heard[] | null> {
+  const answer = await hear({ audio: pcmBase64(pcm), letters: letters.map((l) => ({ text: l.text, rule: l.rule ?? null, word: l.word })) });
+  return Array.isArray(answer?.heard) && answer.heard.length === letters.length ? answer.heard : null;
 }
 
 const toBase64 = (blob: Blob) =>

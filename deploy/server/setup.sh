@@ -40,6 +40,9 @@ if [ ! -x .venv/bin/python ]; then
   .venv/bin/pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.5.1 torchaudio==2.5.1
   .venv/bin/pip install -q numpy imageio-ffmpeg
 fi
+# Live recitation: the Quran speech model (about 300 MB), fetched once, before the service starts.
+.venv/bin/python -c 'import transformers' 2>/dev/null || .venv/bin/pip install -q transformers==4.46.3
+HF_HOME="$ROOT/voice/hf" .venv/bin/python -c 'from transformers import WhisperForConditionalGeneration, WhisperProcessor as P; n = "tarteel-ai/whisper-base-ar-quran"; P.from_pretrained(n); WhisperForConditionalGeneration.from_pretrained(n)'
 ln -sf "$(.venv/bin/python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" .venv/bin/ffmpeg
 # The aligner model (1.2 GB) is fetched once, before the service starts.
 TORCH_HOME="$ROOT/voice/torch" .venv/bin/python -c 'import torchaudio; torchaudio.pipelines.MMS_FA.get_model(with_star=False)'

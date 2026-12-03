@@ -112,6 +112,24 @@ With the service running, `SPEECH_URL=http://127.0.0.1:8790 npx vitest run test/
 on real audio: the sheikh's Al-Ikhlas is all clear, a word cut out of it is asked for, and silence is "I couldn't hear you".
 Without `SPEECH_URL` it is skipped.
 
+## Live recitation (trial)
+
+"Recite alone" on a surah (`?surah=112&mode=recite`, shown when voice feedback is on): the child recites and the app
+listens. Each word turns green as it is said right, red when another word was said, and is marked when it was skipped
+or a long sound was cut short. With "Hide the words" it is a test of what the child knows by heart. Nothing is kept:
+the microphone's sound goes to the server a phrase at a time and is forgotten.
+
+- `src/tajweed/liveMic.ts` reads the microphone as 16 kHz samples; `src/core/tajweed/live.ts` cuts them into phrases
+  at the child's pauses and settles each word; `src/core/tajweed/follow.ts` lines the words heard up with the text.
+- Two listeners decide together, in `serve.py`: a Whisper model trained on the Quran
+  (`tarteel-ai/whisper-base-ar-quran`, `POST /hear`) says which words it heard, and the MMS aligner then looks for the
+  words it missed. A word is a mistake only when neither finds it.
+- The speech service needs one more package: `uv pip install --python .venv/bin/python transformers==4.46.3`
+  (the model, about 300 MB, is fetched on the first start). `GET /health` answers `"live": true` when it is there.
+- `SPEECH_URL=http://127.0.0.1:8790 npx vitest run test/live-real.test.ts` runs it on the real recording of Al-Ikhlas.
+
+It finds wrong and missing words, and long sounds held too short. It does not judge how a letter is pronounced.
+
 ## Phone and tablet apps (Capacitor)
 
 `android/` and `ios/` hold the native shells around the same web app. To build them:

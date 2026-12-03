@@ -31,11 +31,15 @@ export function surahFromUrl(): number | null {
   return surahInfo(asked) ? asked : null;
 }
 
-/** 'learn' follows the sheikh and the children; 'memorise' hides the verse on the child's turn. */
-export type Mode = 'learn' | 'memorise';
+/**
+ * 'learn' follows the sheikh and the children; 'memorise' hides the verse on the child's turn; 'recite' is the child
+ * reciting alone while the app listens and marks each word.
+ */
+export type Mode = 'learn' | 'memorise' | 'recite';
 
 export function modeFromUrl(): Mode {
-  return new URLSearchParams(window.location.search).get('mode') === 'memorise' ? 'memorise' : 'learn';
+  const mode = new URLSearchParams(window.location.search).get('mode');
+  return mode === 'memorise' || mode === 'recite' ? mode : 'learn';
 }
 
 /** The first trial, kept for comparison: Al-Fatihah by Sheikh Al-Husary, timed by hand or by the aligner. */
@@ -53,7 +57,7 @@ export function gameUrl(surah?: number, mode: Mode = 'learn'): string {
   const lang = new URLSearchParams(window.location.search).get('lang');
   if (lang) url.searchParams.set('lang', lang);
   if (surah) url.searchParams.set('surah', String(surah));
-  if (surah && mode === 'memorise') url.searchParams.set('mode', mode);
+  if (surah && mode !== 'learn') url.searchParams.set('mode', mode);
   // Inside the iPhone app the page is capacitor://localhost, whose path is empty: an empty link would only reload the
   // page it is on (a back arrow that started the mission again). The home of the app is always '/'.
   return (url.pathname || '/') + url.search;

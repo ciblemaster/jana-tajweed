@@ -10,6 +10,7 @@ import { APP_TEXT as A } from '../core/appTexts';
 import { LEVELS, levelOpen, missionRule, playable } from '../garden/levels';
 import { Avatar } from '../profiles/Avatar';
 import { currentProfile } from '../profiles/store';
+import { voiceOn } from '../account/voice';
 import { openRequest } from '../parents/requests';
 import { requestText } from '../parents/requestText';
 import { RuleMark } from './letters';
@@ -257,6 +258,7 @@ export default function TajweedMap() {
                   {progress.surahs[picked.n]?.listen
                     ? <a className="tj-pill tj-pill-mind" href={gameUrl(picked.n, 'memorise')}><Brain size={18} strokeWidth={2.5} />{tx(T.memorise)}</a>
                     : <span className="tj-pill is-off" aria-disabled><Lock size={16} strokeWidth={2.5} />{tx(T.memorise)}</span>}
+                  {voiceOn() && <a className="tj-pill" href={gameUrl(picked.n, 'recite')}><Mic size={18} strokeWidth={2.5} />{tx(A.reciteMode)}</a>}
                 </div>
                 {!progress.surahs[picked.n]?.listen && <p className="tj-surah-hint">{tx(T.memoriseLocked)}</p>}
               </>

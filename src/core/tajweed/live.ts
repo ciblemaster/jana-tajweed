@@ -221,18 +221,21 @@ export class LiveRecitation {
     // The second listener: given the words of the text, does it find them in the sound?
     // Only where the first listener followed most of the phrase: given the wrong words, the second finds some anyway.
     const followed = settled.filter((w) => w.state === 'right').length * 2 >= settled.length;
-    if (this.ear.align && followed) {
-      const letters: CheckLetter[] = settled.flatMap((_, k) => this.text[from + k].letters.map((l) => ({ text: l.text, rule: l.rule ?? null, word: k })));
+    // Words skipped before the phrase began are not in its sound: it is asked about the words from the first one said.
+    const lead = settled.findIndex((w) => w.state !== 'missed');
+    if (this.ear.align && followed && lead >= 0) {
+      const asked = settled.slice(lead);
+      const letters: CheckLetter[] = asked.flatMap((_, k) => this.text[from + lead + k].letters.map((l) => ({ text: l.text, rule: l.rule ?? null, word: k })));
       const where = await this.ear.align(letters, pcm).catch(() => null);
       if (where && where.length === letters.length) {
         const judged = judgeRecitation(letters, where);
         const holds = new Map(judged.fixes.flatMap((f) => (f.kind === 'hold' ? [[f.word, f] as const] : [])));
-        settled.forEach((w, k) => {
+        asked.forEach((w, k) => {
           // Found clearly in the sound ('almost' with a sound held short is a clear word too): it was said.
           const found = judged.words[k] === 'good' || (judged.words[k] === 'almost' && holds.has(k));
-          if (w.state !== 'right' && found) settled[k] = { state: 'right' };
+          if (w.state !== 'right' && found) settled[lead + k] = { state: 'right' };
           const hold = holds.get(k);
-          if (hold && settled[k].state === 'right') settled[k].hold = { counts: hold.counts, hum: isHum(hold.rule) };
+          if (hold && settled[lead + k].state === 'right') settled[lead + k].hold = { counts: hold.counts, hum: isHum(hold.rule) };
         });
       }
     }
