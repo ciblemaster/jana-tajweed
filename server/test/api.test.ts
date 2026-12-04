@@ -41,6 +41,22 @@ describe.skipIf(!url)('api', () => {
     await agent.get('/api/me').expect(401);
   });
 
+  it('never lets an answer be cached, so a phone never gets an empty "not modified" instead of the answer', async () => {
+    const first = await request(app).get('/api/voice').expect(200);
+    expect(first.headers['cache-control']).toBe('no-store');
+    expect(first.headers.etag).toBeUndefined();
+    await request(app).get('/api/voice').set('If-None-Match', 'W/"12-anything"').expect(200);
+  });
+
+  it('lets the phone apps call with their cookie, and no other site', async () => {
+    const pre = await request(app).options('/api/me').set('Origin', 'capacitor://localhost');
+    expect(pre.status).toBe(204);
+    expect(pre.headers['access-control-allow-origin']).toBe('capacitor://localhost');
+    expect(pre.headers['access-control-allow-credentials']).toBe('true');
+    const other = await request(app).get('/api/voice').set('Origin', 'https://evil.example');
+    expect(other.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
   it('logs in with any letter case, and not with a wrong password', async () => {
     await request(app).post('/api/login').send({ email: 'mum@example.com', password: 'wrong one!' }).expect(401);
     const agent = request.agent(app);
@@ -135,8 +151,8 @@ describe.skipIf(!url)('voice feedback', () => {
   const audio = Buffer.from('fake audio').toString('base64');
 
   it('says whether voice feedback is available', async () => {
-    expect((await request(voiceApp).get('/api/voice')).body).toEqual({ available: true });
-    expect((await request(createApp(db, { secret: 'test' })).get('/api/voice')).body).toEqual({ available: false });
+    expect((await request(voiceApp).get('/api/voice')).body).toMatchObject({ available: true });
+    expect((await request(createApp(db, { secret: 'test' })).get('/api/voice')).body).toMatchObject({ available: false });
   });
 
   it('needs a grown-up signed in, and a well-formed verse', async () => {

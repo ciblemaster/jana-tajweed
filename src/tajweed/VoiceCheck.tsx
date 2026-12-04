@@ -1,10 +1,12 @@
 import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
-import { judgeRecitation, type CheckLetter, type TajweedTimeline, type VoiceResult } from '../core';
+import { buildTajweedTimeline, isHum, judgeRecitation, type CheckLetter, type TajweedTimeline, type VoiceResult } from '../core';
+import { loadSurah } from './surahs';
 import { checkRecitation } from '../account/voice';
 import { APP_TEXT as A } from '../core/appTexts';
 import { fontStack } from '../core/fonts';
 import { fill, useText } from '../core/lang';
+import type { VerseCheck } from '../parents/requests';
 import { MUSHAF_FONT } from './theme';
 
 /** The sheikh's recitation of a verse as the aligner is given it, with each word's text to show. */
@@ -17,6 +19,36 @@ export function verseForCheck(timeline: TajweedTimeline, verseIndex: number): { 
     return own.map((l) => l.text).join('');
   });
   return { letters, words };
+}
+
+/** Sends a recorded verse to be heard and judged. Null when the voice check could not hear it (no service, no network). */
+export async function checkVerse(timeline: TajweedTimeline, verseIndex: number, ayah: number, take: Blob): Promise<VerseCheck | null> {
+  const { letters, words } = verseForCheck(timeline, verseIndex);
+  const heard = await checkRecitation(letters, take);
+  if (!heard) return null;
+  const { words: states, tip, fixes } = judgeRecitation(letters, heard);
+  return {
+    ayah,
+    words,
+    states,
+    tip: tip.kind === 'hold' ? { kind: 'hold', word: tip.word, counts: tip.counts } : tip,
+    fixes: fixes.map((f) => (f.kind === 'hold' ? { kind: 'hold', word: f.word, counts: f.counts, hum: isHum(f.rule) } : f))
+  };
+}
+
+/** Each word green, orange or grey, and the one tip. */
+export function VoiceResultView({ words, states, tip }: Pick<VerseCheck, 'words' | 'states' | 'tip'>) {
+  const tx = useText();
+  return (
+    <>
+      <p className="tj-voice-words" lang="ar" dir="rtl" style={{ fontFamily: fontStack(MUSHAF_FONT) }}>
+        {words.map((w, i) => <span key={i} data-state={states[i]}>{w}</span>)}
+      </p>
+      <p className="tj-voice-tip">
+        {tip.kind === 'great' ? tx(A.tipGreat) : tip.kind === 'unheard' ? tx(A.tipUnheard) : tip.kind === 'say' ? fill(tx(A.tipSay), { word: words[tip.word] }) : fill(tx(A.tipHold), { word: words[tip.word], n: tip.counts })}
+      </p>
+    </>
+  );
 }
 
 /**
@@ -38,18 +70,10 @@ export function VoiceCheck({ timeline, verseIndex, takeUrl }: { timeline: Tajwee
     setState('idle');
   };
 
-  const tip = result?.tip;
   return (
     <div className="tj-voice" aria-live="polite">
       {result ? (
-        <>
-          <p className="tj-voice-words" lang="ar" dir="rtl" style={{ fontFamily: fontStack(MUSHAF_FONT) }}>
-            {words.map((w, i) => <span key={i} data-state={result.words[i]}>{w}</span>)}
-          </p>
-          <p className="tj-voice-tip">
-            {tip?.kind === 'great' ? tx(A.tipGreat) : tip?.kind === 'say' ? fill(tx(A.tipSay), { word: words[tip.word] }) : tip ? fill(tx(A.tipHold), { word: words[tip.word], n: tip.counts }) : null}
-          </p>
-        </>
+        <VoiceResultView words={words} states={result.words} tip={result.tip} />
       ) : (
         <button className="tj-pill" onClick={() => void check()} disabled={state === 'checking'}>
           <Sparkles size={18} strokeWidth={2.5} aria-hidden />{tx(state === 'checking' ? A.checking : A.checkMe)}<small className="tj-trial">{tx(A.trial)}</small>
@@ -58,4 +82,14 @@ export function VoiceCheck({ timeline, verseIndex, takeUrl }: { timeline: Tajwee
       {state === 'failed' && <p className="tj-voice-tip" role="alert">{tx(A.voiceFailed)}</p>}
     </div>
   );
+}
+
+const timelines = new Map<number, Promise<TajweedTimeline>>();
+
+/** Checks a verse recorded earlier, from the surah's own data: for takes kept while the voice check was away. */
+export async function checkStoredVerse(surah: number, ayah: number, take: Blob): Promise<VerseCheck | null> {
+  if (!timelines.has(surah)) timelines.set(surah, loadSurah(surah, null).then(buildTajweedTimeline));
+  const timeline = await timelines.get(surah)!.catch(() => null);
+  const verseIndex = timeline ? timeline.verses.findIndex((v) => v.ayah === ayah) : -1;
+  return timeline && verseIndex >= 0 ? checkVerse(timeline, verseIndex, ayah, take) : null;
 }

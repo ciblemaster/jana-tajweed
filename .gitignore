@@ -3,3 +3,4 @@ dist
 .venv
 *.wav
 .env
+.vite

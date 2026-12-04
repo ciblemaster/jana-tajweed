@@ -1,0 +1,18 @@
+# Jana Tajweed accounts server: /janatajweed/api on quranvideomaker.com (Apache proxies it).
+[Unit]
+Description=Jana Tajweed accounts server
+After=network.target postgresql.service janatajweed-voice.service
+
+[Service]
+User=janatajweed
+WorkingDirectory=/opt/janatajweed/server
+ExecStart=/usr/bin/node --env-file=/opt/janatajweed/server/.env --import tsx src/index.ts
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+# No private /tmp: Postgres's socket is there.
+
+[Install]
+WantedBy=multi-user.target

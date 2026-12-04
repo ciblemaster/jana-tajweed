@@ -1,0 +1,26 @@
+# Jana Tajweed voice checker: where each letter of a recited verse is heard (MMS aligner, CPU). Local only.
+[Unit]
+Description=Jana Tajweed voice checker
+After=network.target
+
+[Service]
+User=janatajweed
+WorkingDirectory=/opt/janatajweed/voice
+Environment=PATH=/opt/janatajweed/voice/.venv/bin:/usr/bin:/bin
+Environment=TORCH_HOME=/opt/janatajweed/voice/torch
+Environment=HF_HOME=/opt/janatajweed/voice/hf
+Environment=SPEECH_PORT=8790
+# Leaves most of the CPUs to Quran Video Maker's renders.
+Environment=OMP_NUM_THREADS=4
+CPUQuota=400%
+MemoryMax=4G
+ExecStart=/opt/janatajweed/voice/.venv/bin/python serve.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

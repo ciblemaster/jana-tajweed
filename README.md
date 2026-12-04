@@ -37,6 +37,27 @@ npm run build      # type check + production build in dist/
 
 Audio streams from download.quranicaudio.com. Check its terms before a public release, or host the files.
 
+## Web: quranvideomaker.com/janatajweed
+
+`BASE_PATH=/janatajweed npm run build` builds the app to be served under that path (fonts, icons, the install
+manifest, the service worker and `/api` calls all follow it). `deploy/deploy.sh` does that and copies `dist/` to
+`/var/www/janatajweed` on the quranvideomaker.com server; Apache serves the folder with the lines in
+`deploy/apache-janatajweed.conf` (added once).
+
+The accounts server and the voice checker run on the same machine, behind `https://quranvideomaker.com/janatajweed/api/`:
+
+```sh
+deploy/deploy-server.sh     # uploads server/ and scripts/tajweed to /opt/janatajweed, then runs deploy/server/setup.sh there
+```
+
+`setup.sh` makes, once, a `janatajweed` system user, its own Postgres user and database, and `/opt/janatajweed/server/.env`
+(database password and session secret, made on the server and never copied anywhere). It installs the server's
+packages, a Python venv with CPU torch and its own ffmpeg, fetches the aligner model (1.2 GB), and starts two systemd
+services: `janatajweed-api` (Node, `127.0.0.1:8787`) and `janatajweed-voice` (`127.0.0.1:8790`, at most 4 CPUs and
+4 GB so Quran Video Maker's renders keep the rest). Logs: `journalctl -u janatajweed-api -u janatajweed-voice`.
+The Apache lines for `/janatajweed/api/` are in `deploy/apache-janatajweed.conf`; `deploy/server/apache-api.sh` adds them
+once (backup, configtest, graceful reload, the backup put back if the test fails).
+
 ## Server: accounts and sync (optional)
 
 The app works fully on one device without any server. A grown-up can create an account on the grown-ups' page
@@ -72,7 +93,10 @@ cd server && TEST_DATABASE_URL=postgres://localhost/jana_test npm test
 With a grown-up's account, voice feedback can be turned on per device on the grown-ups' page. After a child recites a
 verse with "Record me" on, "Check my reading" sends that one take to the server, which passes it to the speech service
 and keeps nothing. Each word then shows green (clear), orange (almost, or a long sound held too short) or grey
-(say it again), with one tip. Scoring is in `src/core/tajweed/feedback.ts`.
+(say it again), with one tip. With voice feedback on, every verse the child records is checked as they go, and when
+the surah ends the child sees "Your corrections": each verse with something to fix, the words to say again or sounds
+to hold longer, a button to hear the sheikh say that word, and one to practise the verse again
+(`src/tajweed/Corrections.tsx`). Scoring is in `src/core/tajweed/feedback.ts`.
 
 The speech service is `scripts/tajweed/serve.py` (Meta's MMS aligner, the same as `align.py`):
 
@@ -84,13 +108,34 @@ uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python torch==2
 Then start the server with `SPEECH_URL=http://127.0.0.1:8790`. It is a trial: per the plan, it should be checked
 against a teacher on real children's recitations (8 verses in 10 agreeing) before it is shown to children widely.
 `python3 -m unittest scripts/tajweed/test_sounds.py` tests how letters are said (no torch needed).
+With the service running, `SPEECH_URL=http://127.0.0.1:8790 npx vitest run test/voice-real.test.ts` checks the scoring
+on real audio: the sheikh's Al-Ikhlas is all clear, a word cut out of it is asked for, and silence is "I couldn't hear you".
+Without `SPEECH_URL` it is skipped.
+
+## Live recitation (trial)
+
+"Recite alone" on a surah (`?surah=112&mode=recite`, shown when voice feedback is on): the child recites and the app
+listens. Each word turns green as it is said right, red when another word was said, and is marked when it was skipped
+or a long sound was cut short. With "Hide the words" it is a test of what the child knows by heart. Nothing is kept:
+the microphone's sound goes to the server a phrase at a time and is forgotten.
+
+- `src/tajweed/liveMic.ts` reads the microphone as 16 kHz samples; `src/core/tajweed/live.ts` cuts them into phrases
+  at the child's pauses and settles each word; `src/core/tajweed/follow.ts` lines the words heard up with the text.
+- Two listeners decide together, in `serve.py`: a Whisper model trained on the Quran
+  (`tarteel-ai/whisper-base-ar-quran`, `POST /hear`) says which words it heard, and the MMS aligner then looks for the
+  words it missed. A word is a mistake only when neither finds it.
+- The speech service needs one more package: `uv pip install --python .venv/bin/python transformers==4.46.3`
+  (the model, about 300 MB, is fetched on the first start). `GET /health` answers `"live": true` when it is there.
+- `SPEECH_URL=http://127.0.0.1:8790 npx vitest run test/live-real.test.ts` runs it on the real recording of Al-Ikhlas.
+
+It finds wrong and missing words, and long sounds held too short. It does not judge how a letter is pronounced.
 
 ## Phone and tablet apps (Capacitor)
 
 `android/` and `ios/` hold the native shells around the same web app. To build them:
 
 ```sh
-VITE_API_URL=https://your-server.example npm run app:sync   # build the web app and copy it into both shells
+VITE_API_URL=https://quranvideomaker.com/janatajweed npm run app:sync   # build the web app and copy it into both shells
 npm run app:android                                        # opens Android Studio: Run, or Build > Generate Signed Bundle
 npm run app:ios                                            # opens Xcode (on a Mac, after `cd ios/App && pod install`)
 ```
